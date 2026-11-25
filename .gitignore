@@ -25,3 +25,4 @@ redis_data/
 # OpenNext / wrangler
 .open-next/
 .wrangler/
+*.tsbuildinfo

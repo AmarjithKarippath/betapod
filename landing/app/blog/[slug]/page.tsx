@@ -3,9 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getPost, posts } from "../posts";
 import { POST_BODIES } from "./bodies";
-
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://betapod.io";
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:5173";
+import { APP_URL, SITE_URL } from "@/lib/site";
 
 export function generateStaticParams() {
   return posts.map((p) => ({ slug: p.slug }));

@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
-
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://betapod.io";
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:5173";
+import { APP_URL, SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

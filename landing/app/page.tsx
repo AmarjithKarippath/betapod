@@ -1,5 +1,4 @@
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:5173";
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://betapod.io";
+import { APP_URL, SITE_URL } from "@/lib/site";
 
 const FAQS = [
   {
