@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { FeedbackModal } from "@/components/FeedbackModal";
 import { FollowBanner } from "@/components/FollowBanner";
+import { LogoMark } from "@/components/Logo";
 
 export function Layout() {
   const { user, logout } = useAuth();
@@ -18,7 +19,8 @@ export function Layout() {
     <div className="min-h-screen flex flex-col">
       <header className="bg-white border-b border-slate-200 sticky top-0 z-40">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
-          <Link to="/" className="font-bold text-lg text-brand-600">
+          <Link to="/" className="flex items-center gap-2 font-bold text-lg text-brand-600">
+            <LogoMark />
             BetaPod
           </Link>
           <nav className="flex items-center gap-2 sm:gap-4 text-sm">

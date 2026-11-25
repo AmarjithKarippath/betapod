@@ -47,13 +47,14 @@ describe("listing share previews", () => {
     expect(html).not.toContain("find testers for your Android app");
   });
 
-  it("uses a summary card when there is no screenshot", async () => {
+  it("falls back to the BetaPod share image when there is no screenshot", async () => {
     const owner = t.client();
     await register(owner, "owner@example.com", "Owner");
     const { id } = (await (await owner.post("/api/requests", SAMPLE_REQUEST)).json()) as { id: number };
     const html = await (await t.client().get(`/requests/${id}`)).text();
-    expect(meta(html, "name", "twitter:card")).toBe("summary");
-    expect(html).not.toContain("og:image");
+    expect(meta(html, "name", "twitter:card")).toBe("summary_large_image");
+    expect(meta(html, "property", "og:image")).toBe("http://localhost/og.png");
+    expect(html.match(/property="og:image"/g)).toHaveLength(1);
   });
 
   it("falls back to the plain SPA for unknown ids and non-listing routes", async () => {

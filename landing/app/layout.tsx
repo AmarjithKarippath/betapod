@@ -1,6 +1,9 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { APP_URL, SITE_URL } from "@/lib/site";
+import { LogoMark } from "@/components/Logo";
+
+export const viewport: Viewport = { themeColor: "#4338ca" };
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -48,7 +51,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="bg-white text-slate-900 antialiased">
         <header className="border-b border-slate-200">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
-            <a href="/" className="font-bold text-lg text-brand-600">
+            <a href="/" className="flex items-center gap-2 font-bold text-lg text-brand-600">
+              <LogoMark />
               BetaPod
             </a>
             <nav className="flex items-center gap-4 text-sm">
