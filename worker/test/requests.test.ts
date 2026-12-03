@@ -1,6 +1,6 @@
 // Port of api/tests/test_requests.py + test_uploads.py, plus admin/feedback.
 import { beforeEach, describe, expect, it } from "vitest";
-import { type Client, PNG_1PX, SAMPLE_REQUEST, register, setup } from "./helpers";
+import { type Client, GIF_1PX, HEIC_HEADER, PNG_1PX, SAMPLE_REQUEST, register, setup } from "./helpers";
 
 let t: Awaited<ReturnType<typeof setup>>;
 beforeEach(async () => {
@@ -14,7 +14,7 @@ async function userClient(email: string): Promise<Client> {
 }
 
 async function createRequest(c: Client, overrides: Record<string, unknown> = {}) {
-  const r = await c.post("/api/requests", { ...SAMPLE_REQUEST, ...overrides });
+  const r = await c.createListing({ ...SAMPLE_REQUEST, ...overrides });
   expect(r.status).toBe(201);
   return (await r.json()) as { id: number } & Record<string, unknown>;
 }
@@ -27,13 +27,28 @@ function upload(c: Client, id: number, bytes: Uint8Array, name = "s.png") {
 
 describe("requests", () => {
   it("create requires auth", async () => {
-    expect((await t.client().post("/api/requests", SAMPLE_REQUEST)).status).toBe(401);
+    expect((await t.client().createListing(SAMPLE_REQUEST)).status).toBe(401);
+  });
+
+  it("requires a valid screenshot and creates nothing without one", async () => {
+    const owner = await userClient("owner@example.com");
+    const missing = await owner.createListing(SAMPLE_REQUEST, null);
+    expect(missing.status).toBe(422);
+    expect(JSON.stringify(await missing.json())).toContain("screenshot is required");
+    expect((await owner.post("/api/requests", SAMPLE_REQUEST)).status).toBe(422);
+    const bad = new File([new TextEncoder().encode("not an image")], "s.png", { type: "image/png" });
+    expect((await owner.createListing(SAMPLE_REQUEST, bad)).status).toBe(400);
+    const big = new Uint8Array(10 * 1024 * 1024 + 1);
+    big.set(PNG_1PX);
+    expect((await owner.createListing(SAMPLE_REQUEST, new File([big], "s.png"))).status).toBe(413);
+    expect(await (await t.client().get("/api/requests")).json()).toEqual([]);
   });
 
   it("creates and gets a request", async () => {
     const owner = await userClient("owner@example.com");
     const created = await createRequest(owner);
     expect(created).toMatchObject({ app_name: "My App", enrolled_count: 0, is_owner: true, status: "open" });
+    expect(created.screenshot_path).toMatch(/^\/uploads\/[A-Za-z0-9_-]+\.png$/);
     const r = await t.client().get(`/api/requests/${created.id}`);
     expect(r.status).toBe(200);
     expect(await r.json()).toMatchObject({ id: created.id, is_owner: false });
@@ -41,8 +56,8 @@ describe("requests", () => {
 
   it("validates input", async () => {
     const owner = await userClient("owner@example.com");
-    expect((await owner.post("/api/requests", { ...SAMPLE_REQUEST, tester_count: 0 })).status).toBe(422);
-    expect((await owner.post("/api/requests", { ...SAMPLE_REQUEST, play_store_url: "ftp://x" })).status).toBe(422);
+    expect((await owner.createListing({ ...SAMPLE_REQUEST, tester_count: 0 })).status).toBe(422);
+    expect((await owner.createListing({ ...SAMPLE_REQUEST, play_store_url: "ftp://x" })).status).toBe(422);
     expect((await t.client().get("/api/requests/abc")).status).toBe(422);
     expect((await t.client().get("/api/requests?limit=500")).status).toBe(422);
     expect((await t.client().get("/api/requests/999")).status).toBe(404);
@@ -158,6 +173,30 @@ describe("uploads", () => {
     expect(new Uint8Array(await img.arrayBuffer())).toEqual(PNG_1PX);
   });
 
+  it("accepts GIF as-is and stores HEIC as JPEG", async () => {
+    const owner = await userClient("owner@example.com");
+    const req = await createRequest(owner);
+    const gif = await upload(owner, req.id, GIF_1PX, "s.gif");
+    expect(gif.status).toBe(200);
+    const gifPath = ((await gif.json()) as { screenshot_path: string }).screenshot_path;
+    expect(gifPath).toMatch(/^\/uploads\/[A-Za-z0-9_-]+\.gif$/);
+    expect((await t.client().get(gifPath)).headers.get("content-type")).toBe("image/gif");
+
+    const heic = await upload(owner, req.id, HEIC_HEADER, "IMG_0001.HEIC");
+    expect(heic.status).toBe(200);
+    expect(((await heic.json()) as { screenshot_path: string }).screenshot_path).toMatch(/\.jpg$/);
+  });
+
+  it("rejects unsupported formats with a helpful message", async () => {
+    const owner = await userClient("owner@example.com");
+    const req = await createRequest(owner);
+    const bmp = new Uint8Array(64);
+    bmp.set([0x42, 0x4d]);
+    const r = await upload(owner, req.id, bmp, "s.bmp");
+    expect(r.status).toBe(400);
+    expect(((await r.json()) as { detail: string }).detail).toContain("HEIC");
+  });
+
   it("rejects non-images and non-owners", async () => {
     const owner = await userClient("owner@example.com");
     const other = await userClient("other@example.com");
@@ -169,7 +208,7 @@ describe("uploads", () => {
   it("rejects oversized files with 413", async () => {
     const owner = await userClient("owner@example.com");
     const req = await createRequest(owner);
-    const big = new Uint8Array(5 * 1024 * 1024 + 1);
+    const big = new Uint8Array(10 * 1024 * 1024 + 1);
     big.set(PNG_1PX);
     expect((await upload(owner, req.id, big)).status).toBe(413);
   });

@@ -1,8 +1,13 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, ApiError } from "@/lib/api";
-import { useToast } from "@/hooks/useToast";
 import type { TestRequest } from "@/types/api";
+import {
+  SCREENSHOT_ACCEPT,
+  SCREENSHOT_HINT,
+  ScreenshotError,
+  prepareScreenshot,
+} from "@/lib/screenshot";
 
 const CATEGORIES = [
   "Productivity",
@@ -17,7 +22,6 @@ const CATEGORIES = [
 
 export function CreateRequestPage() {
   const navigate = useNavigate();
-  const toast = useToast();
 
   const [appName, setAppName] = useState("");
   const [playStoreUrl, setPlayStoreUrl] = useState("");
@@ -27,6 +31,27 @@ export function CreateRequestPage() {
   const [durationDays, setDurationDays] = useState(14);
   const [location, setLocation] = useState("");
   const [screenshot, setScreenshot] = useState<File | null>(null);
+  const [screenshotError, setScreenshotError] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState(false);
+
+  // Validate/convert on pick, so a bad file is caught before the listing exists.
+  const onPickScreenshot = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] ?? null;
+    setScreenshot(null);
+    setScreenshotError(null);
+    if (!file) return;
+    setPreparing(true);
+    try {
+      setScreenshot(await prepareScreenshot(file));
+    } catch (err) {
+      e.target.value = "";
+      setScreenshotError(
+        err instanceof ScreenshotError ? err.message : "Could not read this image. Please try another file.",
+      );
+    } finally {
+      setPreparing(false);
+    }
+  };
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -35,25 +60,27 @@ export function CreateRequestPage() {
     setError(null);
     setSubmitting(true);
     try {
-      const req = await api.post<TestRequest>("/requests", {
-        app_name: appName,
-        play_store_url: playStoreUrl,
-        category,
-        description,
-        tester_count: testerCount,
-        duration_days: durationDays,
-        location,
-      });
-
-      if (screenshot) {
-        const form = new FormData();
-        form.append("file", screenshot);
-        try {
-          await api.postForm(`/requests/${req.id}/screenshot`, form);
-        } catch (err) {
-          toast.push("Request created, but screenshot failed to upload.", "error");
-        }
+      if (!screenshot) {
+        setScreenshotError("Please add a screenshot of your app.");
+        return;
       }
+      // Listing fields and screenshot go in one request, so a listing is
+      // never created without its screenshot.
+      const form = new FormData();
+      form.append(
+        "data",
+        JSON.stringify({
+          app_name: appName,
+          play_store_url: playStoreUrl,
+          category,
+          description,
+          tester_count: testerCount,
+          duration_days: durationDays,
+          location,
+        }),
+      );
+      form.append("file", screenshot);
+      const req = await api.postForm<TestRequest>("/requests", form);
 
       // The detail page opens the share popup (which also carries the follow ask).
       navigate(`/requests/${req.id}`, { state: { justCreated: true } });
@@ -152,14 +179,19 @@ export function CreateRequestPage() {
           />
         </div>
         <div>
-          <label className="label">Screenshot (optional)</label>
+          <label className="label">Screenshot</label>
           <input
             type="file"
-            accept="image/png,image/jpeg,image/webp"
-            onChange={(e) => setScreenshot(e.target.files?.[0] ?? null)}
+            required
+            accept={SCREENSHOT_ACCEPT}
+            onChange={onPickScreenshot}
             className="text-sm"
           />
-          <p className="text-xs text-slate-500 mt-1">PNG, JPEG, or WEBP. Max 5MB.</p>
+          {screenshotError ? (
+            <p className="text-xs text-red-600 mt-1">{screenshotError}</p>
+          ) : (
+            <p className="text-xs text-slate-500 mt-1">{SCREENSHOT_HINT}</p>
+          )}
         </div>
         {error && <div className="text-sm text-red-600">{error}</div>}
         <div className="flex gap-2 justify-end">
@@ -170,7 +202,7 @@ export function CreateRequestPage() {
           >
             Cancel
           </button>
-          <button type="submit" disabled={submitting} className="btn-primary">
+          <button type="submit" disabled={submitting || preparing} className="btn-primary">
             {submitting ? "Creating…" : "Create request"}
           </button>
         </div>

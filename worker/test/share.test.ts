@@ -1,6 +1,6 @@
 // Social preview tags injected into index.html for /requests/<id>.
 import { beforeEach, describe, expect, it } from "vitest";
-import { PNG_1PX, SAMPLE_REQUEST, register, setup } from "./helpers";
+import { SAMPLE_REQUEST, register, setup } from "./helpers";
 
 let t: Awaited<ReturnType<typeof setup>>;
 beforeEach(async () => {
@@ -15,16 +15,12 @@ describe("listing share previews", () => {
     const owner = t.client();
     await register(owner, "owner@example.com", "Owner");
     const created = (await (
-      await owner.post("/api/requests", {
+      await owner.createListing({
         ...SAMPLE_REQUEST,
         app_name: 'Pixel "Pals" <Beta>',
         description: "Line one\nline two & more",
       })
     ).json()) as { id: number };
-    const form = new FormData();
-    form.append("file", new File([PNG_1PX], "s.png", { type: "image/png" }));
-    await owner.fetch(`/api/requests/${created.id}/screenshot`, { method: "POST", body: form });
-
     const res = await t.client().get(`/requests/${created.id}`);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toMatch(/text\/html/);
@@ -47,10 +43,11 @@ describe("listing share previews", () => {
     expect(html).not.toContain("find testers for your Android app");
   });
 
-  it("falls back to the BetaPod share image when there is no screenshot", async () => {
+  it("falls back to the BetaPod share image for older listings without a screenshot", async () => {
     const owner = t.client();
     await register(owner, "owner@example.com", "Owner");
-    const { id } = (await (await owner.post("/api/requests", SAMPLE_REQUEST)).json()) as { id: number };
+    const { id } = (await (await owner.createListing(SAMPLE_REQUEST)).json()) as { id: number };
+    await t.db.prepare("UPDATE test_requests SET screenshot_path = NULL WHERE id = ?").bind(id).run();
     const html = await (await t.client().get(`/requests/${id}`)).text();
     expect(meta(html, "name", "twitter:card")).toBe("summary_large_image");
     expect(meta(html, "property", "og:image")).toBe("http://localhost/og.png");

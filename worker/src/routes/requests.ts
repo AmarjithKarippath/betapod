@@ -8,7 +8,7 @@ import { authed, currentUser, optionalUser } from "../lib/auth";
 import { ApiError, isUniqueViolation } from "../lib/errors";
 import { rateLimit } from "../lib/ratelimit";
 import { saveScreenshot } from "../lib/uploads";
-import { parseId, parseJson, parseQuery } from "../lib/validate";
+import { parseId, parseMultipartWithFile, parseQuery } from "../lib/validate";
 import { ListQuery, RequestCreate, requestOut } from "../schemas";
 
 export const requests = new Hono<AppEnv>();
@@ -50,23 +50,34 @@ async function getRequestOr404(db: Db, id: number): Promise<TestRequest> {
   return req;
 }
 
+// Multipart: `data` (JSON listing fields) + `file` (screenshot, required).
+// The screenshot is stored before the row is inserted, so every new listing
+// has one; if the insert fails the orphaned object is removed.
 requests.post("/", currentUser, async (c) => {
   const user = authed(c);
-  const payload = await parseJson(c, RequestCreate);
+  const { data: payload, file } = await parseMultipartWithFile(c, RequestCreate, "A screenshot is required");
   await rateLimit(c, `create_request:user:${user.id}`, 10, 3600);
-  const [req] = await c.var.db
-    .insert(testRequests)
-    .values({
-      ownerId: user.id,
-      appName: payload.app_name.trim(),
-      playStoreUrl: payload.play_store_url,
-      category: payload.category.trim(),
-      description: payload.description.trim(),
-      testerCount: payload.tester_count,
-      durationDays: payload.duration_days,
-      location: payload.location.trim(),
-    })
-    .returning();
+  const screenshotPath = await saveScreenshot(c.env, file);
+  let req: TestRequest;
+  try {
+    [req] = await c.var.db
+      .insert(testRequests)
+      .values({
+        ownerId: user.id,
+        appName: payload.app_name.trim(),
+        playStoreUrl: payload.play_store_url,
+        category: payload.category.trim(),
+        description: payload.description.trim(),
+        testerCount: payload.tester_count,
+        durationDays: payload.duration_days,
+        location: payload.location.trim(),
+        screenshotPath,
+      })
+      .returning();
+  } catch (e) {
+    await c.env.UPLOADS.delete(screenshotPath.replace(/^\/uploads\//, "")).catch(() => {});
+    throw e;
+  }
   return c.json(requestOut(req, { enrolledCount: 0, isEnrolled: false, isOwner: true }), 201);
 });
 

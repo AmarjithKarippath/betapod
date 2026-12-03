@@ -29,10 +29,13 @@ async function request<T>(
   const body = isJson ? await res.json() : await res.text();
 
   if (!res.ok) {
+    const detail = typeof body === "object" ? body?.detail : undefined;
     const msg =
-      typeof body === "object" && body?.detail
-        ? body.detail
-        : typeof body === "string"
+      typeof detail === "string"
+        ? detail
+        : Array.isArray(detail) && detail.length
+          ? detail.map((d: { msg?: string }) => d?.msg ?? "Invalid input").join("; ")
+          : typeof body === "string"
           ? body
           : "Request failed";
     throw new ApiError(res.status, msg);

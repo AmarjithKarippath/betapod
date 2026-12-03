@@ -3,6 +3,16 @@ import { createApp } from "../src/app";
 import { d1Db } from "../src/db/client";
 import type { Env } from "../src/env";
 
+export const GIF_1PX = Uint8Array.from(atob("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"), (ch) =>
+  ch.charCodeAt(0),
+);
+
+/** Header of an iPhone HEIC photo (ftyp box, major brand "heic"), padded. */
+export const HEIC_HEADER = Uint8Array.from([
+  0, 0, 0, 24, ..."ftypheic".split("").map((c) => c.charCodeAt(0)), 0, 0, 0, 0,
+  ..."mif1heic".split("").map((c) => c.charCodeAt(0)), 0, 0, 0, 0,
+]);
+
 export const PNG_1PX = Uint8Array.from(
   atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="),
   (ch) => ch.charCodeAt(0),
@@ -11,8 +21,17 @@ export const PNG_1PX = Uint8Array.from(
 /** Passes images through unchanged; rejects anything without a known header. */
 function fakeImages() {
   const read = async (s: ReadableStream) => new Uint8Array(await new Response(s).arrayBuffer());
+  const ascii = (b: Uint8Array, s: number, e: number) => String.fromCharCode(...b.subarray(s, e));
   const formatOf = (b: Uint8Array) =>
-    b[0] === 0x89 && b[1] === 0x50 ? "image/png" : b[0] === 0xff && b[1] === 0xd8 ? "image/jpeg" : null;
+    b[0] === 0x89 && b[1] === 0x50
+      ? "image/png"
+      : b[0] === 0xff && b[1] === 0xd8
+        ? "image/jpeg"
+        : ascii(b, 0, 3) === "GIF"
+          ? "image/gif"
+          : ascii(b, 4, 8) === "ftyp"
+            ? "image/heic"
+            : null;
   return {
     async info(s: ReadableStream) {
       const f = formatOf(await read(s));
@@ -76,6 +95,13 @@ export class Client {
   }
   get = (p: string) => this.fetch(p);
   post = (p: string, json?: unknown) => this.fetch(p, { method: "POST", json });
+  /** POST /api/requests as the web form does: JSON `data` part + screenshot `file` part. */
+  createListing = (data: unknown, file: File | null = new File([PNG_1PX], "s.png", { type: "image/png" })) => {
+    const form = new FormData();
+    form.append("data", JSON.stringify(data));
+    if (file) form.append("file", file);
+    return this.fetch("/api/requests", { method: "POST", body: form });
+  };
   del = (p: string) => this.fetch(p, { method: "DELETE" });
 }
 

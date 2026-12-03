@@ -4,7 +4,7 @@ import type { AppEnv } from "../env";
 
 export const uploads = new Hono<AppEnv>();
 
-uploads.get("/:key{[A-Za-z0-9_-]+\\.(?:jpg|png|webp)}", async (c) => {
+uploads.get("/:key{[A-Za-z0-9_-]+\\.(?:jpg|png|webp|gif)}", async (c) => {
   const obj = await c.env.UPLOADS.get(c.req.param("key"));
   if (!obj) return c.json({ detail: "Not Found" }, 404);
   const headers = new Headers();

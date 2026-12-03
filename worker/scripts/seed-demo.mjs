@@ -76,10 +76,14 @@ async function ownedListings(cookie) {
   }
 }
 
-async function uploadScreenshot(cookie, id, image, appName) {
+async function imageBlob(image) {
   const bytes = await readFile(join(here, "demo-data/images", image));
+  return new Blob([bytes], { type: MIME[image.split(".").pop()] });
+}
+
+async function uploadScreenshot(cookie, id, image, appName) {
   const form = new FormData();
-  form.append("file", new Blob([bytes], { type: MIME[image.split(".").pop()] }), image);
+  form.append("file", await imageBlob(image), image);
   const up = await api(`/requests/${id}/screenshot`, { method: "POST", cookie, form });
   if (up.status !== 200) throw new Error(`screenshot ${appName}: ${up.status} ${await up.text()}`);
   return (await up.json()).screenshot_path;
@@ -104,11 +108,13 @@ for (const owner of data.owners.filter((o) => !ONLY || ONLY.includes(o.key))) {
       continue;
     }
     const { owner: _o, image, ...payload } = l;
-    const res = await api("/requests", { method: "POST", cookie, json: payload });
+    // Listings are created with their (required) screenshot in one request.
+    const form = new FormData();
+    form.append("data", JSON.stringify(payload));
+    form.append("file", await imageBlob(image), image);
+    const res = await api("/requests", { method: "POST", cookie, form });
     if (res.status !== 201) throw new Error(`create ${l.app_name}: ${res.status} ${await res.text()}`);
     const { id } = await res.json();
-
-    await uploadScreenshot(cookie, id, image, l.app_name);
     created++;
     console.log(`  #${id} ${l.app_name}  (${owner.name})`);
   }
