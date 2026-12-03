@@ -5,6 +5,7 @@ import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/useToast";
 import { ShareModal } from "@/components/ShareModal";
+import { ProOfferModal } from "@/components/ProOfferModal";
 import type { Enrollment, TestRequest } from "@/types/api";
 
 export function RequestDetailPage() {
@@ -14,9 +15,16 @@ export function RequestDetailPage() {
   const qc = useQueryClient();
   const location = useLocation();
   const navigate = useNavigate();
-  // Set by CreateRequestPage so the share popup opens right after creation.
+  // Set by CreateRequestPage: right after creation the Pro offer shows first,
+  // then the share popup.
   const justCreated = !!(location.state as { justCreated?: boolean } | null)?.justCreated;
-  const [shareOpen, setShareOpen] = useState(justCreated);
+  const [proOpen, setProOpen] = useState(justCreated);
+  const [shareOpen, setShareOpen] = useState(false);
+
+  const closePro = () => {
+    setProOpen(false);
+    setShareOpen(true);
+  };
 
   const closeShare = () => {
     setShareOpen(false);
@@ -145,6 +153,8 @@ export function RequestDetailPage() {
           </div>
         </div>
       </div>
+
+      {proOpen && req.is_owner && <ProOfferModal onClose={closePro} />}
 
       {shareOpen && (
         <ShareModal req={req} justCreated={justCreated && req.is_owner} onClose={closeShare} />

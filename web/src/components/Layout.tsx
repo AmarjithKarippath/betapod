@@ -19,16 +19,17 @@ export function Layout() {
     <div className="min-h-screen flex flex-col">
       <header className="bg-white border-b border-slate-200 sticky top-0 z-40">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2 font-bold text-lg text-brand-600">
+          <Link to="/" aria-label="BetaPod home" className="flex items-center gap-2 font-bold text-lg text-brand-600">
             <LogoMark />
-            BetaPod
+            {/* On phones the logged-in nav needs the room; the mark still links home. */}
+            <span className="hidden sm:inline">BetaPod</span>
           </Link>
-          <nav className="flex items-center gap-2 sm:gap-4 text-sm">
+          <nav className="flex items-center gap-2 sm:gap-4 text-sm whitespace-nowrap">
             <NavLink
               to="/"
               end
               className={({ isActive }) =>
-                isActive ? "text-brand-600 font-medium" : "text-slate-600 hover:text-slate-900"
+                `hidden sm:inline ${isActive ? "text-brand-600 font-medium" : "text-slate-600 hover:text-slate-900"}`
               }
             >
               Browse
