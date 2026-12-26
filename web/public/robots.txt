@@ -1,0 +1,13 @@
+# app.betapod.io — the BetaPod web app. Public listing pages may be indexed;
+# account, admin and API routes may not. Marketing pages live on betapod.io.
+User-Agent: *
+Allow: /
+Allow: /requests/
+Disallow: /api/
+Disallow: /admin
+Disallow: /my-requests
+Disallow: /requests/new
+Disallow: /login
+Disallow: /register
+
+Sitemap: https://betapod.io/sitemap.xml
