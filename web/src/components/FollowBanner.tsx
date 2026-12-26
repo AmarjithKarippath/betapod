@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { GitHubIcon, XIcon } from "./BrandIcons";
 
 // Change the key when the message changes, so people who dismissed the old one see it.
 const STORAGE_KEY = "betapod_community_banner_dismissed_at";
@@ -36,8 +37,9 @@ export function FollowBanner() {
             href={GITHUB_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-medium text-brand-700 hover:underline"
+            className="font-medium text-brand-700 hover:underline whitespace-nowrap"
           >
+            <GitHubIcon className="inline-block h-4 w-4 mr-1 align-text-bottom" />
             Contribute on GitHub
           </a>{" "}
           and build it with the community. Updates:{" "}
@@ -45,8 +47,9 @@ export function FollowBanner() {
             href={X_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-medium text-brand-700 hover:underline"
+            className="font-medium text-brand-700 hover:underline whitespace-nowrap"
           >
+            <XIcon className="inline-block h-3.5 w-3.5 mr-1 align-[-2px]" />
             @AmarKarippath
           </a>{" "}
           on X.
