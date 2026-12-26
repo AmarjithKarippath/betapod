@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 
-const STORAGE_KEY = "betapod_follow_dismissed_at";
+// Change the key when the message changes, so people who dismissed the old one see it.
+const STORAGE_KEY = "betapod_community_banner_dismissed_at";
 const REAPPEAR_AFTER_DAYS = 14;
 const X_URL = "https://x.com/AmarKarippath";
+const GITHUB_URL = "https://github.com/AmarjithKarippath/betapod";
 
 export function FollowBanner() {
   const [show, setShow] = useState(false);
@@ -29,7 +31,16 @@ export function FollowBanner() {
     <div className="bg-brand-50 border-b border-brand-100">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2 flex items-center justify-between gap-3 text-sm">
         <p className="text-slate-700">
-          BetaPod is free to use — if it helped you, follow{" "}
+          Want a new feature in BetaPod?{" "}
+          <a
+            href={GITHUB_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-brand-700 hover:underline"
+          >
+            Contribute on GitHub
+          </a>{" "}
+          and build it with the community. Updates:{" "}
           <a
             href={X_URL}
             target="_blank"
@@ -38,7 +49,7 @@ export function FollowBanner() {
           >
             @AmarKarippath
           </a>{" "}
-          on X. That&apos;s the only ask.
+          on X.
         </p>
         <button
           onClick={dismiss}
