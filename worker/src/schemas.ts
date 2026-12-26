@@ -46,6 +46,7 @@ export const ListQuery = z.object({
   category: z.string().optional(),
   location: z.string().optional(),
   has_open_slots: queryBool,
+  sort: z.enum(["newest", "fewest-slots"]).default("newest"),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).default(0),
 });

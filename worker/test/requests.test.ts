@@ -157,6 +157,56 @@ describe("requests", () => {
   });
 });
 
+describe("browse pagination", () => {
+  type Row = { id: number; app_name: string };
+  const page = async (qs: string) => {
+    const r = await t.client().get(`/api/requests?${qs}`);
+    expect(r.status).toBe(200);
+    return { total: Number(r.headers.get("x-total-count")), rows: (await r.json()) as Row[] };
+  };
+
+  /** 60 listings with identical timestamps; every third one is full. */
+  async function seed60() {
+    const first = await createRequest(await userClient("owner@example.com"));
+    await register(t.client(), "tester@example.com", "tester");
+    await t.db.prepare("DELETE FROM test_requests WHERE id = ?").bind(first.id).run();
+    const { results: users } = await t.db.prepare("SELECT id FROM users ORDER BY id").all<{ id: number }>();
+    const [owner, tester] = users.map((u) => u.id);
+    for (let i = 1; i <= 60; i++) {
+      await t.db
+        .prepare(
+          `INSERT INTO test_requests (id, owner_id, app_name, play_store_url, category, description, tester_count, duration_days, location, status, created_at)
+           VALUES (?, ?, ?, 'https://example.com', 'Tools', 'd', ?, 14, 'UK', 'open', 1796000000000)`,
+        )
+        .bind(i, owner, `App ${i}`, i % 3 === 0 ? 1 : 5)
+        .run();
+      if (i % 3 === 0) {
+        await t.db.prepare("INSERT INTO enrollments (request_id, tester_id) VALUES (?, ?)").bind(i, tester).run();
+      }
+    }
+  }
+
+  it("pages through every listing exactly once and reports the total", async () => {
+    await seed60();
+    const p1 = await page("limit=50&offset=0");
+    const p2 = await page("limit=50&offset=50");
+    expect([p1.total, p1.rows.length, p2.total, p2.rows.length]).toEqual([60, 50, 60, 10]);
+    expect(new Set([...p1.rows, ...p2.rows].map((r) => r.id)).size).toBe(60);
+    expect(await page("limit=50&offset=100")).toEqual({ total: 60, rows: [] });
+  });
+
+  it("filters open slots and sorts across the whole list, not one page", async () => {
+    await seed60();
+    const open = await page("limit=30&has_open_slots=true");
+    expect([open.total, open.rows.length]).toEqual([40, 30]);
+    expect(open.rows.every((r) => r.id % 3 !== 0)).toBe(true);
+
+    const fewest = await page("limit=20&sort=fewest-slots");
+    expect(fewest.rows.every((r) => r.id % 3 === 0)).toBe(true);
+    expect((await t.client().get("/api/requests?sort=bogus")).status).toBe(422);
+  });
+});
+
 describe("uploads", () => {
   it("owner uploads a screenshot, served from /uploads with security headers", async () => {
     const owner = await userClient("owner@example.com");

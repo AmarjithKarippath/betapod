@@ -81,6 +81,9 @@ requests.post("/", currentUser, async (c) => {
   return c.json(requestOut(req, { enrolledCount: 0, isEnrolled: false, isOwner: true }), 201);
 });
 
+// Filtering and sorting happen in SQL, before limit/offset, so every page is
+// full and ordered across the whole list. X-Total-Count carries the number of
+// matching listings; the body stays a plain array.
 requests.get("/", optionalUser, async (c) => {
   const q = parseQuery(c, ListQuery);
   const user = c.var.user;
@@ -89,12 +92,21 @@ requests.get("/", optionalUser, async (c) => {
   const filters: SQL[] = [];
   if (q.category) filters.push(eq(testRequests.category, q.category));
   if (q.location) filters.push(eq(testRequests.location, q.location));
+  const remaining = sql`(test_requests.tester_count
+    - (SELECT count(*) FROM enrollments WHERE enrollments.request_id = test_requests.id))`;
+  if (q.has_open_slots) filters.push(sql`${remaining} > 0`);
+  const where = filters.length ? and(...filters) : undefined;
 
+  const [total] = await db.select({ n: count() }).from(testRequests).where(where);
+  c.header("X-Total-Count", String(total?.n ?? 0));
+
+  // The id tie-break keeps pages stable when sort values are equal.
+  const newest = [desc(testRequests.createdAt), desc(testRequests.id)];
   const rows = await db
     .select()
     .from(testRequests)
-    .where(filters.length ? and(...filters) : undefined)
-    .orderBy(desc(testRequests.createdAt))
+    .where(where)
+    .orderBy(...(q.sort === "fewest-slots" ? [asc(remaining), ...newest] : newest))
     .limit(q.limit)
     .offset(q.offset);
   if (rows.length === 0) return c.json([]);
@@ -117,15 +129,15 @@ requests.get("/", optionalUser, async (c) => {
     }
   }
 
-  const out = [];
-  for (const r of rows) {
-    const enrolled = counts.get(r.id) ?? 0;
-    if (q.has_open_slots && enrolled >= r.testerCount) continue;
-    out.push(
-      requestOut(r, { enrolledCount: enrolled, isEnrolled: mine.has(r.id), isOwner: !!user && r.ownerId === user.id }),
-    );
-  }
-  return c.json(out);
+  return c.json(
+    rows.map((r) =>
+      requestOut(r, {
+        enrolledCount: counts.get(r.id) ?? 0,
+        isEnrolled: mine.has(r.id),
+        isOwner: !!user && r.ownerId === user.id,
+      }),
+    ),
+  );
 });
 
 requests.get("/:request_id", optionalUser, async (c) => {
